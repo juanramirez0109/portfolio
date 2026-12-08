@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Github, FileSearch } from 'lucide-react';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight, Github } from 'lucide-react';
 
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 
@@ -269,9 +269,10 @@ const CARD_TECH_PREVIEW_MAX = 5;
 /** Default number of project cards shown before “View more”. */
 const PORTFOLIO_PREVIEW_MAX = 6;
 
-/** Card image + top scrim; org/detail/github overlays. */
+/** Card image + top scrim; org badge and optional GitHub overlay. */
 const CARD_IMAGE_WRAPPER = 'relative h-48 overflow-hidden bg-[#0c0c0c]';
-const CARD_IMAGE_CLASS = 'h-full w-full object-cover object-center';
+const CARD_IMAGE_CLASS =
+  'h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100';
 const CARD_IMAGE_SCRIM =
   'pointer-events-none absolute inset-x-0 top-0 z-[5] h-[4.5rem] bg-gradient-to-b from-black/50 via-black/20 to-transparent';
 const CARD_ORG_BADGE =
@@ -279,12 +280,13 @@ const CARD_ORG_BADGE =
 const CARD_ORG_BADGE_TEXT = 'truncate text-xs font-medium tracking-wide';
 const CARD_OVERLAY_ACTIONS = 'absolute top-2.5 right-2.5 z-10 flex gap-1.5';
 const CARD_ACTION_BUTTON =
-  'inline-flex h-8 w-8 shrink-0 items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-white/20 focus-visible:ring-offset-0 active:scale-100 hover:scale-[1.06]';
-const CARD_ACTION_BUTTON_DISABLED =
-  'cursor-not-allowed bg-black/30 text-white/30 shadow-[0_2px_10px_rgba(0,0,0,0.22)] backdrop-blur-md hover:bg-black/30 hover:text-white/30 hover:shadow-[0_2px_10px_rgba(0,0,0,0.22)] hover:scale-100';
+  'inline-flex h-10 w-10 shrink-0 items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00F0FF]/60 focus-visible:ring-offset-0 active:scale-100 hover:scale-[1.06] sm:h-9 sm:w-9';
 const CARD_BODY =
-  'relative overflow-hidden p-5 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-0 before:h-24 before:bg-gradient-to-b before:from-[#0A0A0A] before:via-[#0A0A0A]/40 before:to-transparent before:content-[""]';
-const CARD_BODY_INNER = 'relative z-[1]';
+  'relative flex flex-1 flex-col overflow-hidden p-5 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-0 before:h-24 before:bg-gradient-to-b before:from-[#0A0A0A] before:via-[#0A0A0A]/40 before:to-transparent before:content-[""]';
+const CARD_BODY_INNER = 'relative z-[1] flex flex-1 flex-col';
+/** "View case study" button pinned to the bottom of each card (44px tall for touch). */
+const CARD_CTA_BUTTON =
+  'inline-flex min-h-11 items-center gap-2 rounded-full border border-[#00F0FF]/40 bg-[#00F0FF]/10 px-5 text-sm font-medium text-[#00F0FF] transition-all duration-300 hover:border-[#00F0FF] hover:bg-[#00F0FF]/20 hover:shadow-[0_0_20px_rgba(0,240,255,0.18)] group-hover:border-[#00F0FF]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00F0FF]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A0A]';
 
 function cardTechBadges(item: ResumeHighlight): string[] {
   return item.details?.techStack ?? item.tags ?? [];
@@ -426,142 +428,137 @@ interface HighlightCardProps {
   onDetailOpenChange: (open: boolean) => void;
 }
 
+type ProjectDetails = NonNullable<ResumeHighlight['details']>;
+
+/** Full-screen case-study view for one project. Rendered inside the card's <Dialog>. */
+function ProjectDetailContent({ item, details }: { item: ResumeHighlight; details: ProjectDetails }) {
+  return (
+    <DialogContent
+      overlayClassName="bg-[#050505]"
+      className={cn(
+        'relative fixed inset-0 z-50 flex h-[100dvh] max-h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 bg-[#050505] p-0 text-[#E0E0E0] shadow-none sm:max-w-none',
+        '[&>[data-slot=dialog-close]]:z-[100] [&>[data-slot=dialog-close]]:top-5 [&>[data-slot=dialog-close]]:right-5 sm:[&>[data-slot=dialog-close]]:top-6 sm:[&>[data-slot=dialog-close]]:right-6',
+        '[&>[data-slot=dialog-close]]:inline-flex [&>[data-slot=dialog-close]]:h-8 [&>[data-slot=dialog-close]]:w-8 [&>[data-slot=dialog-close]]:items-center [&>[data-slot=dialog-close]]:justify-center [&>[data-slot=dialog-close]]:rounded-none [&>[data-slot=dialog-close]]:border-0 [&>[data-slot=dialog-close]]:bg-transparent [&>[data-slot=dialog-close]]:p-0 [&>[data-slot=dialog-close]]:opacity-70 [&>[data-slot=dialog-close]]:shadow-none [&>[data-slot=dialog-close]]:transition-opacity [&>[data-slot=dialog-close]]:duration-200 [&>[data-slot=dialog-close]]:hover:opacity-100 [&>[data-slot=dialog-close]]:data-[state=open]:bg-transparent',
+        '[&>[data-slot=dialog-close]]:outline-none [&>[data-slot=dialog-close]]:ring-0 [&>[data-slot=dialog-close]]:ring-offset-0 [&>[data-slot=dialog-close]]:focus-visible:opacity-100 [&>[data-slot=dialog-close]]:focus-visible:outline-none',
+        '[&>[data-slot=dialog-close]_svg]:size-5 [&>[data-slot=dialog-close]_svg]:text-[#E0E0E0] [&>[data-slot=dialog-close]_svg]:transition-colors [&>[data-slot=dialog-close]_svg]:duration-200 [&>[data-slot=dialog-close]:hover_svg]:text-[#00F0FF]'
+      )}
+    >
+      <ProjectDetailBackground />
+      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <div className="px-4 pb-10 pt-16 sm:px-10 sm:pb-12 sm:pt-20">
+          <DialogHeader className="space-y-2 pb-8 pr-12 text-left sm:pb-10 sm:pr-14">
+            <DialogTitle className="text-3xl text-[#E0E0E0] sm:text-4xl lg:text-5xl">{item.title}</DialogTitle>
+            <DialogDescription className="text-lg text-[#E0E0E0]/65 sm:text-xl">{item.org}</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-10 sm:gap-12">
+            <section>
+              <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
+                Overview
+              </h3>
+              <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">{details.overview}</p>
+            </section>
+
+            {details.images?.length ? (
+              <div className="w-full min-w-0">
+                <DetailImageGallery
+                  key={item.id}
+                  images={details.images}
+                  title={item.title}
+                  large={details.largeMedia}
+                />
+              </div>
+            ) : null}
+
+            <section>
+              <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
+                Challenge
+              </h3>
+              <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">{details.challenge}</p>
+            </section>
+
+            <section>
+              <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
+                Solution
+              </h3>
+              <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">{details.solution}</p>
+            </section>
+
+            <section>
+              <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
+                Outcome
+              </h3>
+              <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">{details.outcome}</p>
+            </section>
+
+            <section>
+              <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
+                Tech stack
+              </h3>
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0 sm:gap-2.5">
+                {details.techStack.map((tech, i) => (
+                  <li key={`${item.id}-tech-${i}`} className="m-0 p-0">
+                    <span className={TECH_STACK_PILL_CLASS}>{tech}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </DialogContent>
+  );
+}
+
 function HighlightCard({ item, isDetailOpen, onDetailOpenChange }: HighlightCardProps) {
   const image = asset(item.cover);
   const { visible: techPreview, more: techMoreCount } = cardTechPreview(item);
   const techRemainderLabel = cardTechBadges(item).slice(CARD_TECH_PREVIEW_MAX).join(', ');
-  const hasDetails = Boolean(item.details);
+  const details = item.details;
 
-  return (
-    <div className="group relative glass rounded-xl overflow-hidden hover:border-[#00F0FF]/30 transition-all duration-300">
+  /**
+   * Clicking anywhere on the card opens the case study (mouse/touch convenience).
+   * Keyboard and screen-reader users get the real "View case study" button below.
+   */
+  const openFromCardClick = (event: MouseEvent<HTMLElement>) => {
+    if (!details) return;
+    const target = event.target as Element;
+    // Links and buttons inside the card do their own thing.
+    if (target.closest('a, button')) return;
+    // Don't open while the visitor is selecting text to copy.
+    if (window.getSelection()?.toString()) return;
+    onDetailOpenChange(true);
+  };
+
+  const card = (
+    <article
+      onClick={openFromCardClick}
+      className={cn(
+        'group relative glass flex h-full flex-col overflow-hidden rounded-xl transition-all duration-300 hover:border-[#00F0FF]/30',
+        details &&
+          'cursor-pointer hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(0,240,255,0.08)] motion-reduce:hover:translate-y-0'
+      )}
+    >
       <div className={CARD_IMAGE_WRAPPER}>
         <img src={image} alt="" aria-hidden className={CARD_IMAGE_CLASS} />
         <div className={CARD_IMAGE_SCRIM} aria-hidden />
-        <div className={cn(CARD_ORG_BADGE, CARD_OVERLAY_GLASS, CARD_OVERLAY_GLASS_HOVER)}>
+        <div className={cn(CARD_ORG_BADGE, CARD_OVERLAY_GLASS)}>
           <span className={CARD_ORG_BADGE_TEXT}>{item.org}</span>
         </div>
-        <div className={CARD_OVERLAY_ACTIONS}>
-          {hasDetails ? (
-            <Dialog open={isDetailOpen} onOpenChange={onDetailOpenChange}>
-              <DialogTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={`View details for ${item.title}`}
-                  className={cn(CARD_ACTION_BUTTON, CARD_OVERLAY_GLASS, CARD_OVERLAY_GLASS_HOVER)}
-                >
-                  <FileSearch className="h-4 w-4" aria-hidden />
-                </button>
-              </DialogTrigger>
-              <DialogContent
-                overlayClassName="bg-[#050505]"
-                className={cn(
-                  'relative fixed inset-0 z-50 flex h-[100dvh] max-h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 bg-[#050505] p-0 text-[#E0E0E0] shadow-none sm:max-w-none',
-                  '[&>[data-slot=dialog-close]]:z-[100] [&>[data-slot=dialog-close]]:top-5 [&>[data-slot=dialog-close]]:right-5 sm:[&>[data-slot=dialog-close]]:top-6 sm:[&>[data-slot=dialog-close]]:right-6',
-                  '[&>[data-slot=dialog-close]]:inline-flex [&>[data-slot=dialog-close]]:h-8 [&>[data-slot=dialog-close]]:w-8 [&>[data-slot=dialog-close]]:items-center [&>[data-slot=dialog-close]]:justify-center [&>[data-slot=dialog-close]]:rounded-none [&>[data-slot=dialog-close]]:border-0 [&>[data-slot=dialog-close]]:bg-transparent [&>[data-slot=dialog-close]]:p-0 [&>[data-slot=dialog-close]]:opacity-70 [&>[data-slot=dialog-close]]:shadow-none [&>[data-slot=dialog-close]]:transition-opacity [&>[data-slot=dialog-close]]:duration-200 [&>[data-slot=dialog-close]]:hover:opacity-100 [&>[data-slot=dialog-close]]:data-[state=open]:bg-transparent',
-                  '[&>[data-slot=dialog-close]]:outline-none [&>[data-slot=dialog-close]]:ring-0 [&>[data-slot=dialog-close]]:ring-offset-0 [&>[data-slot=dialog-close]]:focus-visible:opacity-100 [&>[data-slot=dialog-close]]:focus-visible:outline-none',
-                  '[&>[data-slot=dialog-close]_svg]:size-5 [&>[data-slot=dialog-close]_svg]:text-[#E0E0E0] [&>[data-slot=dialog-close]_svg]:transition-colors [&>[data-slot=dialog-close]_svg]:duration-200 [&>[data-slot=dialog-close]:hover_svg]:text-[#00F0FF]'
-                )}
-              >
-                <ProjectDetailBackground />
-                <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-                  <div className="px-4 pb-10 pt-16 sm:px-10 sm:pb-12 sm:pt-20">
-                  <DialogHeader className="space-y-2 pb-8 pr-12 text-left sm:pb-10 sm:pr-14">
-                    <DialogTitle className="text-3xl text-[#E0E0E0] sm:text-4xl lg:text-5xl">{item.title}</DialogTitle>
-                    <DialogDescription className="text-lg text-[#E0E0E0]/65 sm:text-xl">
-                      {item.org}
-                    </DialogDescription>
-                  </DialogHeader>
-
-                  {item.details ? (
-                    <div className="flex flex-col gap-10 sm:gap-12">
-                      <section>
-                        <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
-                          Overview
-                        </h3>
-                        <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">
-                          {item.details.overview}
-                        </p>
-                      </section>
-
-                      {item.details.images?.length ? (
-                        <div className="w-full min-w-0">
-                          <DetailImageGallery
-                            key={item.id}
-                            images={item.details.images}
-                            title={item.title}
-                            large={item.details.largeMedia}
-                          />
-                        </div>
-                      ) : null}
-
-                      <section>
-                        <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
-                          Challenge
-                        </h3>
-                        <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">
-                          {item.details.challenge}
-                        </p>
-                      </section>
-
-                      <section>
-                        <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
-                          Solution
-                        </h3>
-                        <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">
-                          {item.details.solution}
-                        </p>
-                      </section>
-
-                      <section>
-                        <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
-                          Outcome
-                        </h3>
-                        <p className="text-base leading-relaxed text-[#E0E0E0]/90 sm:text-lg lg:text-xl">
-                          {item.details.outcome}
-                        </p>
-                      </section>
-
-                      <section>
-                        <h3 className="mb-4 text-base font-semibold uppercase tracking-[0.18em] text-white sm:text-lg lg:text-xl">
-                          Tech stack
-                        </h3>
-                        <ul className="m-0 flex list-none flex-wrap gap-2 p-0 sm:gap-2.5">
-                          {item.details.techStack.map((tech, i) => (
-                            <li key={`${item.id}-tech-${i}`} className="m-0 p-0">
-                              <span className={TECH_STACK_PILL_CLASS}>{tech}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    </div>
-                  ) : null}
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
-          ) : (
-            <button
-              type="button"
-              disabled
-              aria-label={`Details unavailable for ${item.title}`}
-              className={cn(CARD_ACTION_BUTTON, CARD_ACTION_BUTTON_DISABLED)}
-            >
-              <FileSearch className="h-4 w-4" aria-hidden />
-            </button>
-          )}
-
-          {item.githubUrl ? (
+        {item.githubUrl ? (
+          <div className={CARD_OVERLAY_ACTIONS}>
             <a
               href={item.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Open GitHub repository for ${item.title}`}
+              title="View code on GitHub"
               className={cn(CARD_ACTION_BUTTON, CARD_OVERLAY_GLASS, CARD_OVERLAY_GLASS_HOVER)}
             >
               <Github className="h-4 w-4" aria-hidden />
             </a>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <div className={CARD_BODY}>
@@ -586,10 +583,35 @@ function HighlightCard({ item, isDetailOpen, onDetailOpenChange }: HighlightCard
               </span>
             ) : null}
           </div>
+
+          {details ? (
+            <div className="mt-auto pt-5">
+              <DialogTrigger asChild>
+                <button type="button" className={CARD_CTA_BUTTON}>
+                  View case study
+                  <span className="sr-only">: {item.title}</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0"
+                    aria-hidden
+                  />
+                </button>
+              </DialogTrigger>
+            </div>
+          ) : null}
         </div>
       </div>
+    </article>
+  );
 
-    </div>
+  if (!details) return card;
+
+  // The dialog content is a sibling of the card (not inside it), so clicks inside the
+  // dialog never bubble up to the card's click handler and re-open it.
+  return (
+    <Dialog open={isDetailOpen} onOpenChange={onDetailOpenChange}>
+      {card}
+      <ProjectDetailContent item={item} details={details} />
+    </Dialog>
   );
 }
 
