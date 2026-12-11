@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Github } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Github } from 'lucide-react';
 
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 
@@ -43,6 +43,8 @@ export interface ResumeHighlight {
   tags?: string[];
   /** When set, the card shows a GitHub link. */
   githubUrl?: string;
+  /** When set, the card shows a link to the live app. */
+  liveUrl?: string;
   details?: {
     overview: string;
     /** Real project screenshots or diagrams for the detail view. Omit if none. */
@@ -57,6 +59,46 @@ export interface ResumeHighlight {
 }
 
 const highlights: ResumeHighlight[] = [
+  {
+    id: 'roomcraft-planner',
+    categories: ['llm-features', 'full-stack', 'cloud-devops'],
+    title: 'RoomCraft: AI-Assisted 3D Room Planner',
+    org: 'Personal Project',
+    cover: '/data_thumb.jpg',
+    liveUrl: 'https://roomcraft-planner.web.app',
+    description:
+      'A 3D room planner with a Gemini assistant whose suggested changes are schema-checked and run through the same layout rules in the browser and on a FastAPI server, live on Firebase and Render.',
+    details: {
+      overview:
+        'RoomCraft is a browser-based 3D room planner, live at roomcraft-planner.web.app. You lay out a room in 3D, save versions, share them by link, and ask an AI assistant to suggest changes to the layout.',
+      challenge:
+        'Model output can’t be trusted to follow the layout rules, so every suggestion has to be checked before it touches the room. The browser and the server must agree on those rules. The app also had to run on free hosting tiers with AI spend that can never run away.',
+      solution:
+        'The front end is React 19 and TypeScript on Vite. React Three Fiber and drei draw the 3D scene, Zustand holds the room being edited with undo and redo, and Zod validates data, including everything exchanged with the assistant. A separate Python 3.12 FastAPI server calls Gemini (gemini-3.8-flash, falling back to gemini-3.5-flash-lite when the main model is rate-limited, retired or failing) in a fixed JSON format. Each suggested change becomes a strict Pydantic object before any rules run. The JSON Schema, furniture catalog and test cases live in a shared folder used by both browser and server, so both apply the same rules. Firebase Auth (anonymous or Google) and firebase-admin verify each visitor, and Firestore stores rooms, versions, share links and a 20-requests-per-day limit per person. Playwright runs the browser tests.',
+      outcome:
+        'The app runs end to end on free plans: Firebase Hosting, Auth and Firestore on the Spark plan, and the Dockerized server on Render. Gemini’s thinking level is set to low, because the default level took 167 seconds to plan a small room. The Gemini key uses prepaid credit with auto top-up off, so AI cost is capped; if credit runs out, the assistant reports that it is unavailable instead of failing.',
+      techStack: [
+        'React 19',
+        'TypeScript',
+        'Vite',
+        'React Three Fiber',
+        'drei',
+        'Zustand',
+        'Tailwind CSS 4',
+        'React Router',
+        'Zod',
+        'Playwright',
+        'Python',
+        'FastAPI',
+        'Pydantic',
+        'Gemini',
+        'Firebase',
+        'Firestore',
+        'Docker',
+        'Render',
+      ],
+    },
+  },
   {
     id: 'clinical-notes-multi-agent',
     categories: ['ai-agents', 'rag-search', 'cloud-devops'],
@@ -545,18 +587,32 @@ function HighlightCard({ item, isDetailOpen, onDetailOpenChange }: HighlightCard
         <div className={cn(CARD_ORG_BADGE, CARD_OVERLAY_GLASS)}>
           <span className={CARD_ORG_BADGE_TEXT}>{item.org}</span>
         </div>
-        {item.githubUrl ? (
+        {item.githubUrl || item.liveUrl ? (
           <div className={CARD_OVERLAY_ACTIONS}>
-            <a
-              href={item.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open GitHub repository for ${item.title}`}
-              title="View code on GitHub"
-              className={cn(CARD_ACTION_BUTTON, CARD_OVERLAY_GLASS, CARD_OVERLAY_GLASS_HOVER)}
-            >
-              <Github className="h-4 w-4" aria-hidden />
-            </a>
+            {item.liveUrl ? (
+              <a
+                href={item.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open the live app for ${item.title}`}
+                title="Open live app"
+                className={cn(CARD_ACTION_BUTTON, CARD_OVERLAY_GLASS, CARD_OVERLAY_GLASS_HOVER)}
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden />
+              </a>
+            ) : null}
+            {item.githubUrl ? (
+              <a
+                href={item.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open GitHub repository for ${item.title}`}
+                title="View code on GitHub"
+                className={cn(CARD_ACTION_BUTTON, CARD_OVERLAY_GLASS, CARD_OVERLAY_GLASS_HOVER)}
+              >
+                <Github className="h-4 w-4" aria-hidden />
+              </a>
+            ) : null}
           </div>
         ) : null}
       </div>
